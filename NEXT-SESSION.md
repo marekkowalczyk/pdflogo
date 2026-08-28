@@ -1,24 +1,26 @@
 # Next Session
 
+## Completed last session
+- ~~Wire pdflogo into the pdftools suite install (live symlink via installer).~~
+- ~~Confirm GitHub remote exists and matches origin.~~
+
 ## Immediate
 - Nothing blocking. Verify `~/.config/logos/mandarine-logo-small.pdf` is actually the
-  intended logo — it was picked by best guess (see AAR 2026-07-29) from among several
-  near-duplicate candidates on disk, not confirmed by the user.
+  intended logo — still unconfirmed by the user (see AAR 2026-07-29).
 
 ## Follow-ups opened by this session
-- The logo asset the script depends on isn't tracked anywhere (not in this repo, not in
-  dotfiles). Consider documenting its canonical source in a README, or adding it to the
-  dotfiles repo, so it survives a fresh machine setup without a disk-wide search.
+- (none)
 
 ## Carried over
-- (none — first close for this repo)
+- Logo asset isn't tracked in this repo or in dotfiles. Document its canonical source
+  (README note, or add the file to dotfiles) so a fresh machine doesn't require a disk hunt.
 
 ## Current state
-- `pdflogo` installed at `/usr/local/bin/pdflogo` (`pdflogo --version` → `1.0.0`).
-- `Makefile` present with `install`/`uninstall`/`lint`/`check` targets.
-- `shellcheck` installed via Homebrew; script passes clean.
-- Logo file present at `~/.config/logos/mandarine-logo-small.pdf` (copied from
-  `~/sites/mandarine_pl/assets/mandarine-logo-primary.pdf` — unverified, see Immediate).
+- `/usr/local/bin/pdflogo` is a symlink into this repo; `pdflogo --version` → `1.0.0`.
+- Listed in `~/repos/pdftools` installer and README with the rest of the suite.
+- Logo file present at `~/.config/logos/mandarine-logo-small.pdf` (unverified origin).
 
 ## Process notes
-- (none promoted yet — first occurrence of any lesson this repo)
+- Install/update on this Mac with `sudo bash ~/repos/pdftools/install.sh`, then
+  `readlink /usr/local/bin/pdflogo` — do not `make install` into `/usr/local/bin` (writes a
+  stale copy that shadows the live repo).

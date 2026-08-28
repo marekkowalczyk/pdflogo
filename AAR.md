@@ -1,5 +1,32 @@
 # After-Action Reviews
 
+## 2026-08-28 — Wire pdflogo into pdftools suite install
+
+**What went well:**
+- Sibling repos under `~/repos/` plus `pdftools/install.sh` / `README.md` made the intended
+  layout discoverable without asking: private GitHub remotes, installer clones missing tools,
+  symlinks into `/usr/local/bin`.
+- Remote was already correct (`git@github.com:marekkowalczyk/pdflogo.git`, private, in sync) —
+  checking `git remote -v` + `gh repo view` before creating anything avoided a duplicate repo.
+
+**What didn't go well:**
+- `/usr/local/bin/pdflogo` was a root-owned *copy* from an earlier `make install`, while
+  pdfclean/pdfstamp/pdfocr were live symlinks into their repos. That mismatch was the whole
+  "connect it like the others" gap, and it wasn't obvious from `which` / `--version` alone —
+  needed `ls -la` / `readlink`.
+- Agent couldn't finish the host install alone: sandbox blocked the installer, then `sudo`
+  needed an interactive password. User had to run `sudo bash ~/repos/pdftools/install.sh`.
+- A `~/.local/bin/pdflogo` symlink was added as a fallback, but `/usr/local/bin` is earlier on
+  PATH here, so it never won — wasted motion until the suite installer ran.
+
+**What we'll do differently:**
+- On this Mac, install/update pdflogo via `sudo bash ~/repos/pdftools/install.sh`, not
+  `make install`. Confirm with `readlink /usr/local/bin/pdflogo` → `…/repos/pdflogo/pdflogo`.
+- Before offering a new remote or Cursor-hosted repo, verify `git remote -v`, `gh repo view`,
+  and whether the tool is already listed in `~/repos/pdftools/install.sh`.
+
+---
+
 ## 2026-07-29 — Makefile, Unix-citizen rewrite, logo asset located
 
 **What went well:**
