@@ -1,5 +1,26 @@
 # After-Action Reviews
 
+## 2026-08-28 — Logo stamp scale fix (clip / DRAFT overlap)
+
+**What went well:**
+- Measuring the logo MediaBox (`816×184` pt, wider than A4) immediately explained left-edge
+  clip + mid-page wordmark overlap under `-topright`.
+- Fix stayed small: scale down to a max stamp size before `cpdf -stamp-on`, plus `-s` /
+  `PDFLOGO_SIZE` and a pixel regression test. User confirmed the stamped PDF looked good;
+  PR #2 squash-merged to `master`.
+
+**What didn't go well:**
+- First pass tried to *file* the bug (GitHub Issues write blocked) instead of fixing it —
+  user had to say so twice.
+- Demo handoff was noisy (paths, browser, “how to test”) when the user just wanted the
+  stamped file opened.
+
+**What we'll do differently:**
+- Prefer fix over ticket when the defect is already clear and in-repo.
+- Lead with the artifact (open/show the PDF), not instructions about where it lives.
+
+---
+
 ## 2026-08-28 — Wire pdflogo into pdftools suite install
 
 **What went well:**
