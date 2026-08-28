@@ -5,11 +5,13 @@
 set -u
 
 PROG=$(basename "$0")
-VERSION="1.0.0"
+VERSION="1.1.0"
 
 logo="${PDFLOGO_LOGO:-$HOME/.config/logos/mandarine-logo-small.pdf}"
 position="topright"
 offset=10
+# Max stamp size in points (width height). Oversized assets are scaled down to fit.
+size="${PDFLOGO_SIZE:-140 40}"
 verbose=0
 
 usage() {
@@ -20,6 +22,7 @@ Stamp a logo onto each FILE in place, overwriting it on success.
   -l, --logo FILE      logo PDF to stamp (default: \$PDFLOGO_LOGO or ~/.config/logos/mandarine-logo-small.pdf)
   -p, --position POS   cpdf stamp position (default: topright)
   -o, --offset N       stamp offset in points (default: 10)
+  -s, --size "W H"     max stamp size in points; larger logos are scaled down (default: \$PDFLOGO_SIZE or "140 40")
   -v, --verbose        print each file as it is processed
   -h, --help           display this help and exit
   -V, --version        output version information and exit
@@ -31,6 +34,36 @@ EOF
 die() {
     printf '%s: %s\n' "$PROG" "$1" >&2
     exit 1
+}
+
+# Scale logo down to fit inside max_w x max_h (points), preserving aspect ratio.
+# Writes the result to $2. Copies unchanged when already within bounds.
+prepare_stamp() {
+    local src=$1 dest=$2 max_w=$3 max_h=$4
+    local llx lly urx ury w h scale
+
+    # MediaBox: llx lly urx ury
+    read -r llx lly urx ury <<EOF
+$(cpdf -page-info "$src" 2>/dev/null | awk '/MediaBox:/{print $2,$3,$4,$5; exit}')
+EOF
+    [ -n "${urx:-}" ] || die "failed to read MediaBox for logo: $src"
+
+    w=$(awk -v a="$urx" -v b="$llx" 'BEGIN{printf "%.6f", a-b}')
+    h=$(awk -v a="$ury" -v b="$lly" 'BEGIN{printf "%.6f", a-b}')
+
+    scale=$(awk -v w="$w" -v h="$h" -v mw="$max_w" -v mh="$max_h" 'BEGIN{
+        if (w<=0 || h<=0) { print 1; exit }
+        sx = mw/w; sy = mh/h
+        s = (sx<sy)?sx:sy
+        if (s>1) s=1
+        printf "%.8f", s
+    }')
+
+    if awk -v s="$scale" 'BEGIN{exit !(s<0.999999)}'; then
+        cpdf -scale-page "$scale $scale" "$src" -o "$dest" || return 1
+    else
+        cpdf "$src" -o "$dest" || return 1
+    fi
 }
 
 while [ $# -gt 0 ]; do
@@ -60,6 +93,15 @@ while [ $# -gt 0 ]; do
             ;;
         --offset=*)
             offset=${1#*=}
+            shift
+            ;;
+        -s|--size)
+            [ $# -ge 2 ] || die "option '$1' requires an argument"
+            size=$2
+            shift 2
+            ;;
+        --size=*)
+            size=${1#*=}
             shift
             ;;
         -v|--verbose)
@@ -92,6 +134,16 @@ done
 command -v cpdf >/dev/null 2>&1 || die "cpdf: command not found"
 [ -r "$logo" ] || die "logo file not found or not readable: $logo"
 
+# Parse "W H" without clobbering the file operand list.
+[ "$(printf '%s\n' "$size" | awk '{print NF}')" -eq 2 ] || \
+    die "size must be two numbers: width height (got: $size)"
+max_w=$(printf '%s\n' "$size" | awk '{print $1}')
+max_h=$(printf '%s\n' "$size" | awk '{print $2}')
+
+stamp=$(mktemp "${TMPDIR:-/tmp}/pdflogo.stamp.XXXXXX") || die "failed to create temp stamp"
+trap 'rm -f "$stamp"' EXIT
+prepare_stamp "$logo" "$stamp" "$max_w" "$max_h" || die "failed to prepare logo stamp"
+
 status=0
 
 for file in "$@"; do
@@ -104,7 +156,7 @@ for file in "$@"; do
     [ "$verbose" -eq 1 ] && printf '%s\n' "$file"
 
     tmp=$(mktemp "$(dirname "$file")/.pdflogo.XXXXXX") || die "failed to create temp file"
-    if cpdf -stamp-on "$logo" "-$position" "$offset" "$file" all -o "$tmp"; then
+    if cpdf -stamp-on "$stamp" "-$position" "$offset" "$file" all -o "$tmp"; then
         mv "$tmp" "$file"
     else
         rm -f "$tmp"
