@@ -1,7 +1,7 @@
 PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 
-.PHONY: install uninstall lint check
+.PHONY: install uninstall lint check test
 
 install:
 	install -d "$(BINDIR)"
@@ -15,3 +15,6 @@ lint:
 
 check:
 	@command -v cpdf >/dev/null || { echo "cpdf not found in PATH"; exit 1; }
+
+test: check
+	bash tests/test-stamp-placement.sh
