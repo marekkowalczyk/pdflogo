@@ -5,7 +5,11 @@
 set -u
 
 PROG=$(basename "$0")
-VERSION="1.1.0"
+VERSION="1.1.1"
+TOOL_NAME="pdflogo"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=lib/pdftools-globs.sh
+source "$SCRIPT_DIR/lib/pdftools-globs.sh"
 
 logo="${PDFLOGO_LOGO:-$HOME/.config/logos/mandarine-logo-small.pdf}"
 position="topright"
@@ -16,8 +20,9 @@ verbose=0
 
 usage() {
     cat <<EOF
-Usage: $PROG [OPTION]... FILE...
-Stamp a logo onto each FILE in place, overwriting it on success.
+Usage: $PROG [OPTION]... FILE_OR_PATTERN...
+Stamp a logo onto each PDF in place, overwriting it on success.
+Quoted globs (including **) are expanded; only .pdf / .PDF paths are stamped.
 
   -l, --logo FILE      logo PDF to stamp (default: \$PDFLOGO_LOGO or ~/.config/logos/mandarine-logo-small.pdf)
   -p, --position POS   cpdf stamp position (default: topright)
@@ -131,6 +136,13 @@ done
 
 [ $# -ge 1 ] || die "missing file operand (try --help)"
 
+files=("$@")
+pdftools_expand_args files || status_expand=1
+status=${status_expand:-0}
+if [ "${#files[@]}" -eq 0 ]; then
+    die "no PDF files to process"
+fi
+
 command -v cpdf >/dev/null 2>&1 || die "cpdf: command not found"
 [ -r "$logo" ] || die "logo file not found or not readable: $logo"
 
@@ -144,15 +156,7 @@ stamp=$(mktemp "${TMPDIR:-/tmp}/pdflogo.stamp.XXXXXX") || die "failed to create 
 trap 'rm -f "$stamp"' EXIT
 prepare_stamp "$logo" "$stamp" "$max_w" "$max_h" || die "failed to prepare logo stamp"
 
-status=0
-
-for file in "$@"; do
-    if [ ! -r "$file" ]; then
-        printf '%s: %s: No such file or not readable\n' "$PROG" "$file" >&2
-        status=1
-        continue
-    fi
-
+for file in "${files[@]}"; do
     [ "$verbose" -eq 1 ] && printf '%s\n' "$file"
 
     tmp=$(mktemp "$(dirname "$file")/.pdflogo.XXXXXX") || die "failed to create temp file"
