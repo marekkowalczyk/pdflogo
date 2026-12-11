@@ -5,33 +5,63 @@
 set -u
 
 PROG=$(basename "$0")
-VERSION="1.1.1"
+VERSION="1.2.0"
 TOOL_NAME="pdflogo"
 # Resolve /usr/local/bin symlink so vendored lib/ is found in the tool repo.
 SCRIPT_DIR="$(cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")" && pwd)"
 # shellcheck source=lib/pdftools-globs.sh
 source "$SCRIPT_DIR/lib/pdftools-globs.sh"
 
-logo="${PDFLOGO_LOGO:-$HOME/.config/logos/mandarine-logo-small.pdf}"
-position="topright"
-offset=10
-# Max stamp size in points (width height). Oversized assets are scaled down to fit.
-size="${PDFLOGO_SIZE:-140 40}"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/pdflogo"
+
+# CLI overrides (empty until explicitly set)
+cli_logo=""
+cli_position=""
+cli_offset=""
+cli_size=""
 verbose=0
+quiet=0
+init_mode=0
+
+# Layered config accumulators
+cfg_logo=""
+cfg_logo_base=""
+cfg_position=""
+cfg_offset=""
+cfg_size=""
 
 usage() {
     cat <<EOF
 Usage: $PROG [OPTION]... FILE_OR_PATTERN...
+       $PROG --init LOGO.pdf [NAME]
+
 Stamp a logo onto each PDF in place, overwriting it on success.
 Quoted globs (including **) are expanded; only .pdf / .PDF paths are stamped.
 
-  -l, --logo FILE      logo PDF to stamp (default: \$PDFLOGO_LOGO or ~/.config/logos/mandarine-logo-small.pdf)
+Options:
+  -l, --logo FILE|NAME logo PDF path or named logo in \$XDG_CONFIG_HOME/pdflogo/
   -p, --position POS   cpdf stamp position (default: topright)
   -o, --offset N       stamp offset in points (default: 10)
-  -s, --size "W H"     max stamp size in points; larger logos are scaled down (default: \$PDFLOGO_SIZE or "140 40")
+  -s, --size "W H"     max stamp size in points; larger logos are scaled down (default: "140 40")
+  --init FILE [NAME]   link FILE as default logo (or named logo NAME) in config dir and exit
   -v, --verbose        print each file as it is processed
+  -q, --quiet          suppress all non-error stdout (overrides -v)
   -h, --help           display this help and exit
   -V, --version        output version information and exit
+
+Logo resolution order (first match wins):
+  1. -l / --logo (path, or short name looked up in \$XDG_CONFIG_HOME/pdflogo/<name>.pdf)
+  2. \$PDFLOGO_LOGO environment variable
+  3. Nearest .pdflogo.pdf (or logo= in .pdflogo) walking up from current directory
+  4. logo= in \$XDG_CONFIG_HOME/pdflogo/config
+  5. \$XDG_CONFIG_HOME/pdflogo/default.pdf
+
+Environment:
+  PDFLOGO_LOGO         default logo path or short name
+  PDFLOGO_POSITION     default cpdf stamp position
+  PDFLOGO_OFFSET       default stamp offset in points
+  PDFLOGO_SIZE         default max stamp size ("W H")
+  XDG_CONFIG_HOME      base config directory (default: ~/.config)
 
 Exit status is 0 if all files were stamped, 1 if any failed.
 EOF
@@ -40,6 +70,184 @@ EOF
 die() {
     printf '%s: %s\n' "$PROG" "$1" >&2
     exit 1
+}
+
+trim() {
+    local s="$1"
+    s="${s#"${s%%[![:space:]]*}"}"
+    s="${s%"${s##*[![:space:]]}"}"
+    printf '%s' "$s"
+}
+
+strip_quotes() {
+    local s="$1"
+    case "$s" in
+        \"*\") s="${s#\"}"; s="${s%\"}" ;;
+        \'*\') s="${s#\'}"; s="${s%\'}" ;;
+    esac
+    printf '%s' "$s"
+}
+
+expand_tilde() {
+    local p="$1"
+    case "$p" in
+        \~)   printf '%s' "$HOME" ;;
+        \~/*) printf '%s/%s' "$HOME" "${p#\~/}" ;;
+        *)    printf '%s' "$p" ;;
+    esac
+}
+
+# Safe key=value parser (never executes shell code).
+# Only updates cfg_* fields that are specified in the file.
+read_config_file() {
+    local file="$1" base_dir="$2"
+    [ -f "$file" ] && [ -r "$file" ] || return 0
+
+    local line key val
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="$(trim "$line")"
+        [ -z "$line" ] && continue
+        case "$line" in
+            \#*) continue ;;
+            *=*) ;;
+            *)   continue ;;
+        esac
+        key="$(trim "${line%%=*}")"
+        val="$(strip_quotes "$(trim "${line#*=}")")"
+        case "$key" in
+            logo)
+                cfg_logo="$val"
+                cfg_logo_base="$base_dir"
+                ;;
+            position) cfg_position="$val" ;;
+            offset)   cfg_offset="$val" ;;
+            size)     cfg_size="$val" ;;
+        esac
+    done < "$file"
+}
+
+# Walk up from $PWD (stopping before $HOME and at /) to find nearest .pdflogo or .pdflogo.pdf.
+local_project_dir=""
+local_project_pdf=""
+local_project_cfg=""
+
+find_local_context() {
+    local dir home_real=""
+    dir="$(pwd -P)"
+    if [ -n "${HOME:-}" ] && [ -d "$HOME" ]; then
+        home_real="$(cd "$HOME" && pwd -P)"
+    fi
+
+    while [ -n "$dir" ] && [ "$dir" != "/" ]; do
+        if [ -n "$home_real" ] && [ "$dir" = "$home_real" ]; then
+            break
+        fi
+        local found=0
+        if [ -f "$dir/.pdflogo" ] && [ -r "$dir/.pdflogo" ]; then
+            local_project_cfg="$dir/.pdflogo"
+            found=1
+        fi
+        if [ -f "$dir/.pdflogo.pdf" ] && [ -r "$dir/.pdflogo.pdf" ]; then
+            local_project_pdf="$dir/.pdflogo.pdf"
+            found=1
+        fi
+        if [ "$found" -eq 1 ]; then
+            local_project_dir="$dir"
+            return 0
+        fi
+        dir="$(dirname "$dir")"
+    done
+    return 0
+}
+
+# Resolve a logo path or short name; prints resolved path on stdout or returns 1.
+resolve_logo_ref() {
+    local ref base_dir
+    ref="$(expand_tilde "$1")"
+    base_dir="${2:-}"
+
+    if [ -f "$ref" ] && [ -r "$ref" ]; then
+        printf '%s\n' "$ref"
+        return 0
+    fi
+
+    if [ -n "$base_dir" ]; then
+        case "$ref" in
+            /*) ;;
+            *)
+                if [ -f "$base_dir/$ref" ] && [ -r "$base_dir/$ref" ]; then
+                    printf '%s\n' "$base_dir/$ref"
+                    return 0
+                fi
+                ;;
+        esac
+    fi
+
+    # Short name lookup (no slash): ~/.config/pdflogo/<name>.pdf or logos/<name>.pdf
+    case "$ref" in
+        */*) ;;
+        *)
+            local stem="$ref"
+            case "$stem" in
+                *.pdf) stem="${stem%.pdf}" ;;
+                *.PDF) stem="${stem%.PDF}" ;;
+            esac
+            local cand
+            for cand in \
+                "$CONFIG_DIR/${stem}.pdf" \
+                "$CONFIG_DIR/${ref}" \
+                "$CONFIG_DIR/logos/${stem}.pdf" \
+                "$CONFIG_DIR/logos/${ref}"; do
+                if [ -f "$cand" ] && [ -r "$cand" ]; then
+                    printf '%s\n' "$cand"
+                    return 0
+                fi
+            done
+            ;;
+    esac
+
+    return 1
+}
+
+run_init() {
+    local src="${1:-}" name="${2:-default}"
+    [ -n "$src" ] || die "--init requires a logo PDF path (usage: $PROG --init LOGO.pdf [NAME])"
+
+    src="$(expand_tilde "$src")"
+    if [ ! -f "$src" ] || [ ! -r "$src" ]; then
+        die "logo file not found or not readable: $src"
+    fi
+
+    case "$src" in
+        *.pdf|*.PDF) ;;
+        *) die "logo file must be a PDF (.pdf): $src" ;;
+    esac
+
+    case "$name" in
+        *.pdf) name="${name%.pdf}" ;;
+        *.PDF) name="${name%.PDF}" ;;
+    esac
+    case "$name" in
+        ""|*/*|*..*|*[!A-Za-z0-9._-]*)
+            die "invalid logo name '$name' (use letters, digits, '.', '_', '-')"
+            ;;
+    esac
+
+    local abs_src
+    if command -v realpath >/dev/null 2>&1; then
+        abs_src="$(realpath "$src")"
+    else
+        abs_src="$(cd "$(dirname "$src")" && pwd -P)/$(basename "$src")"
+    fi
+
+    mkdir -p "$CONFIG_DIR" || die "failed to create config directory: $CONFIG_DIR"
+    local dest="$CONFIG_DIR/${name}.pdf"
+    ln -sf "$abs_src" "$dest" || die "failed to link $dest -> $abs_src"
+
+    if [ "$quiet" -eq 0 ]; then
+        printf '%s: linked %s -> %s\n' "$PROG" "$dest" "$abs_src"
+    fi
+    exit 0
 }
 
 # Scale logo down to fit inside max_w x max_h (points), preserving aspect ratio.
@@ -76,42 +284,50 @@ while [ $# -gt 0 ]; do
     case "$1" in
         -l|--logo)
             [ $# -ge 2 ] || die "option '$1' requires an argument"
-            logo=$2
+            cli_logo=$2
             shift 2
             ;;
         --logo=*)
-            logo=${1#*=}
+            cli_logo=${1#*=}
             shift
             ;;
         -p|--position)
             [ $# -ge 2 ] || die "option '$1' requires an argument"
-            position=$2
+            cli_position=$2
             shift 2
             ;;
         --position=*)
-            position=${1#*=}
+            cli_position=${1#*=}
             shift
             ;;
         -o|--offset)
             [ $# -ge 2 ] || die "option '$1' requires an argument"
-            offset=$2
+            cli_offset=$2
             shift 2
             ;;
         --offset=*)
-            offset=${1#*=}
+            cli_offset=${1#*=}
             shift
             ;;
         -s|--size)
             [ $# -ge 2 ] || die "option '$1' requires an argument"
-            size=$2
+            cli_size=$2
             shift 2
             ;;
         --size=*)
-            size=${1#*=}
+            cli_size=${1#*=}
+            shift
+            ;;
+        --init)
+            init_mode=1
             shift
             ;;
         -v|--verbose)
             verbose=1
+            shift
+            ;;
+        -q|--quiet)
+            quiet=1
             shift
             ;;
         -h|--help)
@@ -135,6 +351,11 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+if [ "$init_mode" -eq 1 ]; then
+    [ $# -le 2 ] || die "--init accepts at most two arguments: LOGO.pdf [NAME]"
+    run_init "${1:-}" "${2:-default}"
+fi
+
 [ $# -ge 1 ] || die "missing file operand (try --help)"
 
 files=("$@")
@@ -144,8 +365,39 @@ if [ "${#files[@]}" -eq 0 ]; then
     die "no PDF files to process"
 fi
 
+# Load layered configuration: user XDG config, then nearest local project context.
+read_config_file "$CONFIG_DIR/config" "$CONFIG_DIR"
+find_local_context
+if [ -n "$local_project_pdf" ]; then
+    cfg_logo="$local_project_pdf"
+    cfg_logo_base="$local_project_dir"
+fi
+if [ -n "$local_project_cfg" ]; then
+    read_config_file "$local_project_cfg" "$local_project_dir"
+fi
+
+# Resolve final settings: CLI > env > local project > user config > built-in defaults.
+position="${cli_position:-${PDFLOGO_POSITION:-${cfg_position:-topright}}}"
+offset="${cli_offset:-${PDFLOGO_OFFSET:-${cfg_offset:-10}}}"
+size="${cli_size:-${PDFLOGO_SIZE:-${cfg_size:-140 40}}}"
+
+logo=""
+if [ -n "$cli_logo" ]; then
+    logo="$(resolve_logo_ref "$cli_logo")" || die "logo file not found or not readable: $cli_logo"
+elif [ -n "${PDFLOGO_LOGO:-}" ]; then
+    logo="$(resolve_logo_ref "$PDFLOGO_LOGO")" || die "logo file not found or not readable: $PDFLOGO_LOGO"
+elif [ -n "$cfg_logo" ]; then
+    logo="$(resolve_logo_ref "$cfg_logo" "$cfg_logo_base")" || die "logo file not found or not readable: $cfg_logo"
+elif [ -f "$CONFIG_DIR/default.pdf" ] && [ -r "$CONFIG_DIR/default.pdf" ]; then
+    logo="$CONFIG_DIR/default.pdf"
+else
+    printf '%s: no logo configured\n' "$PROG" >&2
+    printf '  Set a default once:  %s --init /path/to/logo.pdf\n' "$PROG" >&2
+    printf '  Or pass per run:     %s -l /path/to/logo.pdf file.pdf\n' "$PROG" >&2
+    exit 1
+fi
+
 command -v cpdf >/dev/null 2>&1 || die "cpdf: command not found"
-[ -r "$logo" ] || die "logo file not found or not readable: $logo"
 
 # Parse "W H" without clobbering the file operand list.
 [ "$(printf '%s\n' "$size" | awk '{print NF}')" -eq 2 ] || \
@@ -158,7 +410,7 @@ trap 'rm -f "$stamp"' EXIT
 prepare_stamp "$logo" "$stamp" "$max_w" "$max_h" || die "failed to prepare logo stamp"
 
 for file in "${files[@]}"; do
-    [ "$verbose" -eq 1 ] && printf '%s\n' "$file"
+    [ "$verbose" -eq 1 ] && [ "$quiet" -eq 0 ] && printf '%s\n' "$file"
 
     tmp=$(mktemp "$(dirname "$file")/.pdflogo.XXXXXX") || die "failed to create temp file"
     if cpdf -stamp-on "$stamp" "-$position" "$offset" "$file" all -o "$tmp"; then
