@@ -13,7 +13,7 @@ command -v pdftoppm >/dev/null || { echo "pdftoppm not found"; exit 1; }
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
 
-# Wide logo (~816x184), same class of asset as mandarine-logo.pdf
+# Wide logo (~816x184) that must be scaled down to fit max stamp size
 gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOutputFile="$tmpdir/logo.pdf" - <<'EOF'
 %!
 << /PageSize [816 184] >> setpagedevice
@@ -21,9 +21,9 @@ gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOutputFile="$tmpdir/logo.pdf" - <<'E
 92 92 70 0 360 arc fill
 0 0 0 setrgbcolor
 /Helvetica-Bold findfont 64 scalefont setfont
-190 110 moveto (MANDARINE) show
+190 110 moveto (ACME CORP) show
 /Helvetica findfont 36 scalefont setfont
-190 55 moveto (Project Partners) show
+190 55 moveto (Example Stamp) show
 showpage
 EOF
 
