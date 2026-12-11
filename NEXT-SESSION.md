@@ -1,30 +1,28 @@
 # Next Session
 
 ## Completed last session
-- ~~Scale oversized logo before stamp (clip / DRAFT overlap).~~ Merged as #2 → `1.1.0`.
-- ~~Wire pdflogo into the pdftools suite install (live symlink via installer).~~
-- ~~Confirm GitHub remote exists and matches origin.~~
+
+- [x] ~~Removed hardcoded `~/.config/logos/mandarine-logo-small.pdf` path; shipped brand-neutral layered config (`CLI -l` > `PDFLOGO_LOGO` > nearest `.pdflogo.pdf`/`.pdflogo` > XDG default) and `pdflogo --init` (`v1.2.0`)~~
+- [x] ~~Synced fixed `lib/pdftools-globs.sh` and added `pdflogo` default-logo readiness check in `pdftools doctor`~~
+- [x] ~~Pinned `pdflogo v1.2.0` in `pdftools` `VERSIONS` and verified on macOS (`pdftools doctor` green with `~/.config/pdflogo/default.pdf`)~~
 
 ## Immediate
-- Nothing blocking. Optional: confirm `~/.config/logos/mandarine-logo-small.pdf` is the
-  intended asset (still unverified — see AAR 2026-07-29). Oversized assets are now scaled
-  down automatically, so a wrong-but-wide file no longer wrecks the page.
 
-## Follow-ups opened by this session
-- (none)
+- Nothing blocking.
 
-## Carried over
-- Logo asset isn't tracked in this repo or in dotfiles. Document its canonical source
-  (README note, or add the file to dotfiles) so a fresh machine doesn't require a disk hunt.
+## Follow-ups
+
+- Add a short GitHub repository description and topics for `marekkowalczyk/pdflogo`.
+- Decide whether to make `marekkowalczyk/pdflogo` public (now brand-neutral as of `v1.2.0`).
 
 ## Current state
-- `/usr/local/bin/pdflogo` should be a symlink into this repo; `pdflogo --version` → `1.1.0`
-  after the host picks up the merge (re-run suite installer if the symlink target is stale).
-- Default stamp max size `140 40` pt; override with `-s` / `PDFLOGO_SIZE`.
-- `make test` runs `tests/test-stamp-placement.sh` (needs `cpdf`, `gs`, `pdftoppm`, PIL).
+
+- Release: `v1.2.0` (pinned in `pdftools v1.1.3`).
+- `bats tests/pdflogo.bats`: 11/11 tests pass; `make lint`: 0 shellcheck warnings.
+- Default stamp max size `140 40` pt; override via `-s` / `PDFLOGO_SIZE` or XDG/local `.pdflogo` config.
 
 ## Process notes
-- Install/update on this Mac with `sudo bash ~/repos/pdftools/install.sh`, then
-  `readlink /usr/local/bin/pdflogo` — do not `make install` into `/usr/local/bin` (writes a
-  stale copy that shadows the live repo).
+
+- Install/update via `pdftools install` / `pdftools update` — do not `make install` into `/usr/local/bin` (writes a stale copy that shadows the live repo symlink).
+- Never hardcode personal or brand-specific file paths in suite tools; use XDG config + `--init` + `pdftools doctor` check.
 - When showing a PDF fix, open the stamped file first; don't lead with clone/test recipes.
