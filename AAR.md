@@ -1,5 +1,21 @@
 # After-Action Reviews
 
+## 2026-12-11 — Brand-neutral layered logo config and --init (v1.2.0)
+
+*(Note: this session crossed context compaction; details are reconstructed from git history and session summary.)*
+
+**What went well:**
+- TRIZ analysis before coding replaced the hardcoded `~/.config/logos/mandarine-logo-small.pdf` path with a brand-neutral layered lookup (`CLI -l` > `PDFLOGO_LOGO` > nearest `.pdflogo.pdf` / `.pdflogo` > XDG default) plus self-service `pdflogo --init` and a `pdftools doctor` check.
+- Local `.pdflogo` config is parsed safely without executing shell code (`bats` test #8 verifies this explicitly).
+
+**What didn't go well:**
+- Hardcoded personal logo path survived from the initial script until the suite release audit surfaced it; a public/portable release would have broken on any other machine.
+
+**What we'll do differently:**
+- Never hardcode personal or brand-specific file paths in suite tools; expose XDG config + `--init` + `pdftools doctor` readiness check — **promoted** to `NEXT-SESSION.md` Process notes.
+
+---
+
 ## 2026-08-28 — Logo stamp scale fix (clip / DRAFT overlap)
 
 **What went well:**
