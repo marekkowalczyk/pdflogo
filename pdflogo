@@ -251,32 +251,36 @@ run_init() {
 }
 
 # Scale logo down to fit inside max_w x max_h (points), preserving aspect ratio.
-# Writes the result to $2. Copies unchanged when already within bounds.
+# Sets PREPARED_STAMP to the scaled temp path, or to $src directly when already within bounds.
+PREPARED_STAMP=""
 prepare_stamp() {
     local src=$1 dest=$2 max_w=$3 max_h=$4
-    local llx lly urx ury w h scale
+    local result scale needs_scale
 
-    # MediaBox: llx lly urx ury
-    read -r llx lly urx ury <<EOF
-$(cpdf -page-info "$src" 2>/dev/null | awk '/MediaBox:/{print $2,$3,$4,$5; exit}')
+    result=$(cpdf -page-info "$src" 2>/dev/null | awk -v mw="$max_w" -v mh="$max_h" '
+        /MediaBox:/ {
+            w = $4 - $2; h = $5 - $3
+            if (w <= 0 || h <= 0) { s = 1 }
+            else {
+                sx = mw / w; sy = mh / h
+                s = (sx < sy) ? sx : sy
+                if (s > 1) s = 1
+            }
+            printf "%.8f %d\n", s, (s < 0.999999 ? 1 : 0)
+            found = 1
+            exit
+        }
+        END { if (!found) exit 1 }
+    ') || die "failed to read MediaBox for logo: $src"
+
+    read -r scale needs_scale <<EOF
+$result
 EOF
-    [ -n "${urx:-}" ] || die "failed to read MediaBox for logo: $src"
-
-    w=$(awk -v a="$urx" -v b="$llx" 'BEGIN{printf "%.6f", a-b}')
-    h=$(awk -v a="$ury" -v b="$lly" 'BEGIN{printf "%.6f", a-b}')
-
-    scale=$(awk -v w="$w" -v h="$h" -v mw="$max_w" -v mh="$max_h" 'BEGIN{
-        if (w<=0 || h<=0) { print 1; exit }
-        sx = mw/w; sy = mh/h
-        s = (sx<sy)?sx:sy
-        if (s>1) s=1
-        printf "%.8f", s
-    }')
-
-    if awk -v s="$scale" 'BEGIN{exit !(s<0.999999)}'; then
+    if [ "${needs_scale:-0}" -eq 1 ]; then
         cpdf -scale-page "$scale $scale" "$src" -o "$dest" || return 1
+        PREPARED_STAMP="$dest"
     else
-        cpdf "$src" -o "$dest" || return 1
+        PREPARED_STAMP="$src"
     fi
 }
 
@@ -413,7 +417,7 @@ for file in "${files[@]}"; do
     [ "$verbose" -eq 1 ] && [ "$quiet" -eq 0 ] && printf '%s\n' "$file"
 
     tmp=$(mktemp "$(dirname "$file")/.pdflogo.XXXXXX") || die "failed to create temp file"
-    if cpdf -stamp-on "$stamp" "-$position" "$offset" "$file" all -o "$tmp"; then
+    if cpdf -stamp-on "$PREPARED_STAMP" "-$position" "$offset" "$file" all -o "$tmp"; then
         mv "$tmp" "$file"
     else
         rm -f "$tmp"
