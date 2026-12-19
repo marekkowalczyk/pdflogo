@@ -3,7 +3,7 @@
 ## Completed last session
 
 - [x] ~~Merged Phase 2: skip `cpdf "$src" -o "$dest"` when the logo already fits; one awk pass for MediaBox/scale; sync `lib/pdftools-globs.sh`~~
-- [x] ~~Released `v1.2.1` and pinned it in `pdftools` `v1.1.5`~~
+- [x] ~~Released `v1.2.1` and pinned it in `pdftools` `v1.1.5`; suite pin is now `v1.1.6`~~
 - [x] ~~Verified: bats 11/11 plus visual placement~~
 
 ## Immediate
@@ -18,7 +18,7 @@
 
 ## Current state
 
-- GitHub Release is `v1.2.1`, pinned in `pdftools` `v1.1.5`.
+- GitHub Release is `v1.2.1`, pinned in `pdftools` `v1.1.6`.
 - `bats tests/pdflogo.bats`: 11/11 tests pass.
 - Default stamp max size `140 40` pt; override via `-s` / `PDFLOGO_SIZE` or XDG/local `.pdflogo` config.
 
