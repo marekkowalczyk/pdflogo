@@ -2,13 +2,12 @@
 
 ## Completed last session
 
-- [x] ~~Removed hardcoded `~/.config/logos/mandarine-logo-small.pdf` path; shipped brand-neutral layered config (`CLI -l` > `PDFLOGO_LOGO` > nearest `.pdflogo.pdf`/`.pdflogo` > XDG default) and `pdflogo --init` (`v1.2.0`)~~
-- [x] ~~Synced fixed `lib/pdftools-globs.sh` and added `pdflogo` default-logo readiness check in `pdftools doctor`~~
-- [x] ~~Pinned `pdflogo v1.2.0` in `pdftools` `VERSIONS` and verified on macOS (`pdftools doctor` green with `~/.config/pdflogo/default.pdf`)~~
+- [x] ~~Suite review: skip `cpdf "$src" -o "$dest"` when the logo already fits; one awk pass for MediaBox/scale; sync `lib/pdftools-globs.sh`~~
+- [x] ~~Verified: bats 11/11~~
 
 ## Immediate
 
-- Nothing blocking.
+- Push the unpushed perf commit and open a PR. Do not tag until `VERSION` is patch-bumped and `pdftools` `VERSIONS` is updated.
 
 ## Follow-ups
 
@@ -17,8 +16,8 @@
 
 ## Current state
 
-- Release: `v1.2.0` (pinned in `pdftools v1.1.3`).
-- `bats tests/pdflogo.bats`: 11/11 tests pass; `make lint`: 0 shellcheck warnings.
+- GitHub release remains `v1.2.0`. Phase 2 lives as a local feature commit until the PR lands.
+- `bats tests/pdflogo.bats`: 11/11 tests pass.
 - Default stamp max size `140 40` pt; override via `-s` / `PDFLOGO_SIZE` or XDG/local `.pdflogo` config.
 
 ## Process notes

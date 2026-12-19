@@ -1,5 +1,18 @@
 # After-Action Reviews
 
+## 2026-12-18 — Skip logo rewrite when it already fits; glob helper sync
+
+**What went well:**
+- Combining MediaBox parse + scale into one awk pass, and stamping `$src` when no downscale is needed, kept the existing 11/11 bats green.
+
+**What didn't go well:**
+- `VERSION` is still `1.2.0`; Phase 3 `--dry-run` / `--all` alignment is still open.
+
+**What we'll do differently:**
+- Do not start Phase 3 `pdflogo` convention work until this commit is pushed/merged.
+
+---
+
 ## 2026-12-11 — Brand-neutral layered logo config and --init (v1.2.0)
 
 *(Note: this session crossed context compaction; details are reconstructed from git history and session summary.)*
