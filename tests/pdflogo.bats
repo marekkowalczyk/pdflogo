@@ -63,7 +63,7 @@ EOF
 
     run "$PDFLOGO" -V
     [ "$status" -eq 0 ]
-    [[ "$output" == *"pdflogo 1.2.0"* ]]
+    [[ "$output" == *"pdflogo 1.2.1"* ]]
 }
 
 @test "no configured logo fails fast with self-service --init hint" {
