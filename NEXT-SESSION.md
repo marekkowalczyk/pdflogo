@@ -2,21 +2,23 @@
 
 ## Completed last session
 
-- [x] ~~Suite review: skip `cpdf "$src" -o "$dest"` when the logo already fits; one awk pass for MediaBox/scale; sync `lib/pdftools-globs.sh`~~
-- [x] ~~Verified: bats 11/11~~
+- [x] ~~Merged Phase 2: skip `cpdf "$src" -o "$dest"` when the logo already fits; one awk pass for MediaBox/scale; sync `lib/pdftools-globs.sh`~~
+- [x] ~~Released `v1.2.1` and pinned it in `pdftools` `v1.1.5`~~
+- [x] ~~Verified: bats 11/11 plus visual placement~~
 
 ## Immediate
 
-- Push the unpushed perf commit and open a PR. Do not tag until `VERSION` is patch-bumped and `pdftools` `VERSIONS` is updated.
+- Suite Phase 3A: add `--dry-run` / `-n` and `--all` / `-a` / `.` batch mode; preserve `chmod` and `xattr`; include `cpdf` in `-V`; normalize leading-`-` filenames; add `hooks/pre-commit` and expand bats.
 
 ## Follow-ups
 
 - Add a short GitHub repository description and topics for `marekkowalczyk/pdflogo`.
 - Decide whether to make `marekkowalczyk/pdflogo` public (now brand-neutral as of `v1.2.0`).
+- Phase 3B: `--pages`, `--opacity`, `--list`.
 
 ## Current state
 
-- GitHub release remains `v1.2.0`. Phase 2 lives as a local feature commit until the PR lands.
+- GitHub Release is `v1.2.1`, pinned in `pdftools` `v1.1.5`.
 - `bats tests/pdflogo.bats`: 11/11 tests pass.
 - Default stamp max size `140 40` pt; override via `-s` / `PDFLOGO_SIZE` or XDG/local `.pdflogo` config.
 
@@ -25,3 +27,4 @@
 - Install/update via `pdftools install` / `pdftools update` — do not `make install` into `/usr/local/bin` (writes a stale copy that shadows the live repo symlink).
 - Never hardcode personal or brand-specific file paths in suite tools; use XDG config + `--init` + `pdftools doctor` check.
 - When showing a PDF fix, open the stamped file first; don't lead with clone/test recipes.
+- Visual `make test` needs Homebrew `python3` with Pillow. `bash -lc` resolves Apple `/usr/bin/python3`, which has no PIL.

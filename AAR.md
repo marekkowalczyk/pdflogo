@@ -1,5 +1,20 @@
 # After-Action Reviews
 
+## 2026-12-19 — v1.2.1 release
+
+**What went well:**
+- Phase 2 merged, `VERSION` bumped to `1.2.1`, tag and GitHub Release published, then pinned in `pdftools` `v1.1.5`.
+- bats 11/11 and the visual placement check passed with Homebrew `python3` + Pillow.
+
+**What didn't go well:**
+- `bash -lc` resolved Apple `/usr/bin/python3` without Pillow, so the visual check failed until `PATH` used Homebrew `python3`.
+
+**What we'll do differently:**
+- Run `make test` with Homebrew `python3` on `PATH`.
+- Phase 3A `--dry-run` / `--all` alignment is now unblocked.
+
+---
+
 ## 2026-12-18 — Skip logo rewrite when it already fits; glob helper sync
 
 **What went well:**
