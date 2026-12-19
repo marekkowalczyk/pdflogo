@@ -20,8 +20,27 @@ setup() {
     cat > "$MOCK_BIN/cpdf" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$CPDF_LOG"
+if [ "$1" = "-version" ]; then
+    echo "cpdf mock 0.0"
+    exit 0
+fi
 if [ "$1" = "-page-info" ]; then
     echo "MediaBox: 0 0 100 30"
+    exit 0
+fi
+if [ -n "${CPDF_FAIL:-}" ]; then
+    exit 1
+fi
+if [ -n "${CPDF_EMPTY:-}" ]; then
+    out=""
+    prev=""
+    for arg in "$@"; do
+        if [ "$prev" = "-o" ]; then
+            out="$arg"
+        fi
+        prev="$arg"
+    done
+    : > "$out"
     exit 0
 fi
 # Extract -o <out> and copy the source PDF (or stamp) into it
@@ -64,6 +83,7 @@ EOF
     run "$PDFLOGO" -V
     [ "$status" -eq 0 ]
     [[ "$output" == *"pdflogo 1.2.1"* ]]
+    [[ "$output" == *"cpdf mock 0.0"* ]]
 }
 
 @test "no configured logo fails fast with self-service --init hint" {
@@ -187,4 +207,103 @@ EOF
     run "$PDFLOGO" -v -q doc.pdf
     [ "$status" -eq 0 ]
     [ -z "$output" ]
+}
+
+@test "--version reports cpdf missing on stderr and still exits 0" {
+    PATH="/usr/bin:/bin" run "$PDFLOGO" -V
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"pdflogo 1.2.1"* ]]
+    [[ "$output" == *"cpdf: not found"* ]]
+}
+
+@test "--dry-run reports files and does not modify them or require cpdf" {
+    "$PDFLOGO" --init "$WORK/logo-default.pdf"
+    cd "$PROJ/sub/deep"
+    before=$(cat doc.pdf)
+    PATH="/usr/bin:/bin" run "$PDFLOGO" -n doc.pdf
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"doc.pdf: [dry-run] would stamp"* ]]
+    [ "$(cat doc.pdf)" = "$before" ]
+}
+
+@test "-q suppresses dry-run preview" {
+    "$PDFLOGO" --init "$WORK/logo-default.pdf"
+    cd "$PROJ/sub/deep"
+    run "$PDFLOGO" -n -q doc.pdf
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+}
+
+@test "--all and . stamp every PDF in the current directory" {
+    "$PDFLOGO" --init "$WORK/logo-default.pdf"
+    cd "$PROJ/sub/deep"
+    printf '%%PDF-1.4\nOTHER\n' > other.pdf
+    printf 'not a pdf\n' > note.txt
+    run "$PDFLOGO" --all
+    [ "$status" -eq 0 ]
+    grep -q "DEFAULT_LOGO" doc.pdf
+    grep -q "DEFAULT_LOGO" other.pdf
+    [ "$(cat note.txt)" = "not a pdf" ]
+
+    printf '%%PDF-1.4\nDOC_BODY\n' > doc.pdf
+    printf '%%PDF-1.4\nOTHER\n' > other.pdf
+    run "$PDFLOGO" .
+    [ "$status" -eq 0 ]
+    grep -q "DEFAULT_LOGO" doc.pdf
+    grep -q "DEFAULT_LOGO" other.pdf
+}
+
+@test "--all cannot be combined with explicit filenames" {
+    "$PDFLOGO" --init "$WORK/logo-default.pdf"
+    cd "$PROJ/sub/deep"
+    run "$PDFLOGO" --all doc.pdf
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"cannot combine --all"* ]]
+}
+
+@test "--all with no PDFs exits 1" {
+    "$PDFLOGO" --init "$WORK/logo-default.pdf"
+    mkdir -p "$WORK/empty"
+    cd "$WORK/empty"
+    run "$PDFLOGO" --all
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"no PDF files found"* ]]
+}
+
+@test "leading-dash PDF names are stamped when passed after --" {
+    "$PDFLOGO" --init "$WORK/logo-default.pdf"
+    cd "$PROJ/sub/deep"
+    printf '%%PDF-1.4\nDASH\n' > ./-dash.pdf
+    run "$PDFLOGO" -- -dash.pdf
+    [ "$status" -eq 0 ]
+    grep -q "DEFAULT_LOGO" ./-dash.pdf
+}
+
+@test "in-place swap preserves file mode" {
+    "$PDFLOGO" --init "$WORK/logo-default.pdf"
+    cd "$PROJ/sub/deep"
+    chmod 640 doc.pdf
+    run "$PDFLOGO" doc.pdf
+    [ "$status" -eq 0 ]
+    mode=$(stat --format="%a" doc.pdf 2>/dev/null || stat -f%Mp%Lp doc.pdf)
+    [ "$mode" = "640" ]
+}
+
+@test "failed stamp leaves the original file unchanged" {
+    "$PDFLOGO" --init "$WORK/logo-default.pdf"
+    cd "$PROJ/sub/deep"
+    before=$(cat doc.pdf)
+    CPDF_FAIL=1 run "$PDFLOGO" doc.pdf
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"failed on doc.pdf"* ]]
+    [ "$(cat doc.pdf)" = "$before" ]
+}
+
+@test "empty stamp output leaves the original file unchanged" {
+    "$PDFLOGO" --init "$WORK/logo-default.pdf"
+    cd "$PROJ/sub/deep"
+    before=$(cat doc.pdf)
+    CPDF_EMPTY=1 run "$PDFLOGO" doc.pdf
+    [ "$status" -eq 1 ]
+    [ "$(cat doc.pdf)" = "$before" ]
 }
