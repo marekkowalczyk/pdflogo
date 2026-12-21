@@ -5,7 +5,7 @@
 set -u
 
 PROG=$(basename "$0")
-VERSION="1.2.1"
+VERSION="1.2.2"
 TOOL_NAME="pdflogo"
 # Resolve /usr/local/bin symlink so vendored lib/ is found in the tool repo.
 SCRIPT_DIR="$(cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")" && pwd)"
