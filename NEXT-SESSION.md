@@ -4,10 +4,11 @@
 
 - [x] ~~Phase 3A: `--dry-run` / `-n`, `--all` / `-a` / `.`, `chmod` and `xattr` on in-place swap, `cpdf` in `-V`, leading-`-` filenames, temp-file traps, `hooks/pre-commit`, expanded bats~~
 - [x] ~~Patch-bumped `VERSION` to `1.2.2` for the Phase 3A release~~
+- [x] ~~Tagged and published [`v1.2.2`](https://github.com/marekkowalczyk/pdflogo/releases/tag/v1.2.2)~~
 
 ## Immediate
 
-- After this lands: tag `v1.2.2`, publish the GitHub Release, and pin it in the next `pdftools` suite BOM. Do not start Phase 3B until that pin lands.
+- Suite pin for `v1.2.2` is in [pdftools #24](https://github.com/marekkowalczyk/pdftools/pull/24) (`v1.1.7`). After that BOM merges and is tagged, update this file's suite pin. Do not start Phase 3B until that pin lands.
 
 ## Follow-ups
 
@@ -18,7 +19,7 @@
 
 ## Current state
 
-- Working tree is `1.2.2` awaiting tag and suite pin; last published release is `v1.2.1` in `pdftools` `v1.1.6`.
+- Published release is `v1.2.2`. Suite `v1.1.6` still pins `v1.2.1` until the `v1.1.7` BOM merges.
 - Default stamp max size `140 40` pt; override via `-s` / `PDFLOGO_SIZE` or XDG/local `.pdflogo` config.
 
 ## Process notes
