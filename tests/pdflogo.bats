@@ -82,7 +82,7 @@ EOF
 
     run "$PDFLOGO" -V
     [ "$status" -eq 0 ]
-    [[ "$output" == *"pdflogo 1.2.1"* ]]
+    [[ "$output" == *"pdflogo 1.2.2"* ]]
     [[ "$output" == *"cpdf mock 0.0"* ]]
 }
 
@@ -212,7 +212,7 @@ EOF
 @test "--version reports cpdf missing on stderr and still exits 0" {
     PATH="/usr/bin:/bin" run "$PDFLOGO" -V
     [ "$status" -eq 0 ]
-    [[ "$output" == *"pdflogo 1.2.1"* ]]
+    [[ "$output" == *"pdflogo 1.2.2"* ]]
     [[ "$output" == *"cpdf: not found"* ]]
 }
 

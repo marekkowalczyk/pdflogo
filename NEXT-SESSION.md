@@ -3,11 +3,11 @@
 ## Completed last session
 
 - [x] ~~Phase 3A: `--dry-run` / `-n`, `--all` / `-a` / `.`, `chmod` and `xattr` on in-place swap, `cpdf` in `-V`, leading-`-` filenames, temp-file traps, `hooks/pre-commit`, expanded bats~~
-- [x] ~~Released `v1.2.1` and pinned it in `pdftools` `v1.1.6`~~
+- [x] ~~Patch-bumped `VERSION` to `1.2.2` for the Phase 3A release~~
 
 ## Immediate
 
-- Phase 3A is implemented on `cursor/phase-3a-conventions-ab05` and not released. After merge: patch-bump, tag, and pin in the next suite BOM. Do not start Phase 3B until that pin lands.
+- After this lands: tag `v1.2.2`, publish the GitHub Release, and pin it in the next `pdftools` suite BOM. Do not start Phase 3B until that pin lands.
 
 ## Follow-ups
 
@@ -18,8 +18,7 @@
 
 ## Current state
 
-- GitHub Release is `v1.2.1`, pinned in `pdftools` `v1.1.6`.
-- Working tree for Phase 3A is unreleased; `VERSION` stays `1.2.1` until the patch bump.
+- Working tree is `1.2.2` awaiting tag and suite pin; last published release is `v1.2.1` in `pdftools` `v1.1.6`.
 - Default stamp max size `140 40` pt; override via `-s` / `PDFLOGO_SIZE` or XDG/local `.pdflogo` config.
 
 ## Process notes
